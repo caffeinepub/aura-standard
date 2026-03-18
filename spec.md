@@ -1,26 +1,28 @@
-# Aura Standard
+# Aura Standard - MVP Fix
 
 ## Current State
-Patient booking dialog shows all doctors as clickable cards; patient must manually select a doctor card (which internally uses the doctor's Principal ID).
+Three-portal healthcare platform (Patient, Doctor, Admin) is built and deployed. The appointment booking flow is broken and several other features have bugs.
 
 ## Requested Changes (Diff)
 
 ### Add
-- Department search/filter input at the top of the booking dialog
-- Filter doctor cards in real-time based on entered department name
+- `updateDoctorProfile` backend function to allow doctors to update their profile without re-registration
+- Registration guard in PatientPortal (redirect unregistered users to auth)
+- Registration guard in DoctorPortal (redirect non-doctors to auth)
 
 ### Modify
-- Booking dialog: add a text input labelled "Department" that filters the doctor list
-- When one doctor remains after filtering, auto-select them
-- Keep existing doctor card selection for cases with multiple matches
-- Confirm button validation: still requires a doctor to be selected, but selection can happen via filter-then-auto-select
+- Fix `specialtyLabel` and `availKey` helpers in PatientPortal to handle both string enum and Motoko object variant formats
+- Fix DoctorPortal `handleProfileSave` to call `updateDoctorProfile` instead of `registerDoctor` (which throws for already-registered users)
+- Fix DoctorPortal specialty/availability display
+- Fix DoctorPortal `loadData` error handling for non-doctor users
+- Improve booking UX: show clear error if not registered as patient
+- Add `updateDoctorProfile` to `backend.d.ts`
 
 ### Remove
-- Nothing removed; doctor ID handling stays internal (not exposed to user)
+- Nothing removed
 
 ## Implementation Plan
-1. Add `bookDeptFilter` state string
-2. Derive `filteredDoctors` from `doctors` filtered by specialty matching the input
-3. Auto-select when `filteredDoctors.length === 1`
-4. Render department filter input above doctor card list
-5. Reset filter on dialog close
+1. Add `updateDoctorProfile` to `main.mo`
+2. Add `updateDoctorProfile` to `backend.d.ts`
+3. Rewrite PatientPortal with robust specialty/availability handling and registration guard
+4. Rewrite DoctorPortal with fixed profile save, registration guard, and robust variant handling

@@ -70,7 +70,6 @@ actor {
     bio : ?Text;
   };
 
-
   public type DoctorEntry = {
     id : Principal;
     profile : DoctorProfile;
@@ -99,7 +98,6 @@ actor {
     dateCreated : Int;
     isPremium : Bool;
   };
-
 
   public type PatientReview = {
     id : Text;
@@ -177,18 +175,14 @@ actor {
 
   func getPatient(caller : Principal) : PatientProfile {
     switch (patients.get(caller)) {
-      case (null) {
-        Runtime.trap("Patient does not exist");
-      };
+      case (null) { Runtime.trap("Patient does not exist") };
       case (?patient) { patient };
     };
   };
 
   func getDoctor(caller : Principal) : DoctorProfile {
     switch (doctors.get(caller)) {
-      case (null) {
-        Runtime.trap("Doctor does not exist");
-      };
+      case (null) { Runtime.trap("Doctor does not exist") };
       case (?doctor) { doctor };
     };
   };
@@ -202,7 +196,6 @@ actor {
   };
 
   // *** SAMPLE DATA ***
-  // Seeds 3 sample doctors for demo purposes. Idempotent.
   public shared func seedSampleDoctors() : async () {
     if (sampleDoctorsSeeded) { return };
 
@@ -274,7 +267,7 @@ actor {
     userProfiles.add(caller, profile);
   };
 
-  // *** USER MANAGEMENT ***
+  // *** PATIENT MANAGEMENT ***
   public shared ({ caller }) func registerPatient(profile : PatientProfile) : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
       Runtime.trap("Unauthorized: Only users can register as patients");
@@ -284,18 +277,9 @@ actor {
       Runtime.trap("User is already registered");
     };
 
-    let newProfile = {
-      profile with
-      subscriptionTier = #free;
-    };
-
+    let newProfile = { profile with subscriptionTier = #free };
     patients.add(caller, newProfile);
-
-    let userProfile : UserProfile = {
-      name = profile.name;
-      userType = #patient;
-    };
-    userProfiles.add(caller, userProfile);
+    userProfiles.add(caller, { name = profile.name; userType = #patient });
   };
 
   public query ({ caller }) func getPatientProfile(patientId : Principal) : async PatientProfile {
@@ -316,9 +300,7 @@ actor {
     };
 
     switch (patients.get(patientId)) {
-      case (null) {
-        Runtime.trap("Patient does not exist");
-      };
+      case (null) { Runtime.trap("Patient does not exist") };
       case (?profile) { profile };
     };
   };
@@ -334,19 +316,21 @@ actor {
     };
 
     doctors.add(caller, profile);
+    userProfiles.add(caller, { name = profile.name; userType = #doctor });
+  };
 
-    let userProfile : UserProfile = {
-      name = profile.name;
-      userType = #doctor;
+  // Update an existing doctor profile (does not re-register)
+  public shared ({ caller }) func updateDoctorProfile(profile : DoctorProfile) : async () {
+    if (not isDoctor(caller)) {
+      Runtime.trap("Unauthorized: Only doctors can update their profile");
     };
-    userProfiles.add(caller, userProfile);
+    doctors.add(caller, profile);
+    userProfiles.add(caller, { name = profile.name; userType = #doctor });
   };
 
   public query ({ caller }) func getDoctorProfile(doctorId : Principal) : async DoctorProfile {
     switch (doctors.get(doctorId)) {
-      case (null) {
-        Runtime.trap("Doctor does not exist");
-      };
+      case (null) { Runtime.trap("Doctor does not exist") };
       case (?profile) { profile };
     };
   };
@@ -355,19 +339,14 @@ actor {
     if (not isDoctor(caller)) {
       Runtime.trap("Unauthorized: Only doctors can update availability");
     };
-
     let doctor = getDoctor(caller);
-    let updatedDoctor = {
-      doctor with
-      availability = status;
-    };
-    doctors.add(caller, updatedDoctor);
+    doctors.add(caller, { doctor with availability = status });
   };
 
   // *** APPOINTMENTS ***
   public shared ({ caller }) func bookAppointment(doctorId : Principal, dateTime : Text, reason : Text) : async Text {
     if (not isPatient(caller)) {
-      Runtime.trap("Unauthorized: Only patients can book appointments");
+      Runtime.trap("Unauthorized: Only registered patients can book appointments");
     };
 
     let _ = getPatient(caller);
@@ -400,9 +379,7 @@ actor {
     };
 
     switch (appointments.get(appointmentId)) {
-      case (null) {
-        Runtime.trap("Appointment does not exist");
-      };
+      case (null) { Runtime.trap("Appointment does not exist") };
       case (?appointment) {
         if (appointment.doctorId != caller) {
           Runtime.trap("Unauthorized: Can only confirm your own appointments");
@@ -418,9 +395,7 @@ actor {
     };
 
     switch (appointments.get(appointmentId)) {
-      case (null) {
-        Runtime.trap("Appointment does not exist");
-      };
+      case (null) { Runtime.trap("Appointment does not exist") };
       case (?appointment) {
         if (appointment.doctorId != caller) {
           Runtime.trap("Unauthorized: Can only complete your own appointments");
@@ -433,9 +408,7 @@ actor {
   public shared ({ caller }) func cancelAppointment(appointmentId : Text) : async () {
     if (not AccessControl.isAdmin(accessControlState, caller)) {
       switch (appointments.get(appointmentId)) {
-        case (null) {
-          Runtime.trap("Appointment does not exist");
-        };
+        case (null) { Runtime.trap("Appointment does not exist") };
         case (?appointment) {
           if (appointment.patientId != caller and appointment.doctorId != caller) {
             Runtime.trap("Unauthorized: Can only cancel your own appointments");
@@ -443,31 +416,21 @@ actor {
         };
       };
     };
-
     updateAppointmentStatusInternal(appointmentId, #cancelled);
   };
 
   func updateAppointmentStatusInternal(appointmentId : Text, status : AppointmentStatus) {
     switch (appointments.get(appointmentId)) {
-      case (null) {
-        Runtime.trap("Appointment does not exist");
-      };
+      case (null) { Runtime.trap("Appointment does not exist") };
       case (?appointment) {
-        let updatedAppointment = {
-          appointment with
-          status;
-          updatedAt = getCurrentTimestamp();
-        };
-        appointments.add(appointmentId, updatedAppointment);
+        appointments.add(appointmentId, { appointment with status; updatedAt = getCurrentTimestamp() });
       };
     };
   };
 
   public query ({ caller }) func getAppointment(appointmentId : Text) : async Appointment {
     switch (appointments.get(appointmentId)) {
-      case (null) {
-        Runtime.trap("Appointment does not exist");
-      };
+      case (null) { Runtime.trap("Appointment does not exist") };
       case (?appointment) {
         if (not AccessControl.isAdmin(accessControlState, caller)) {
           if (appointment.patientId != caller and appointment.doctorId != caller) {
@@ -484,14 +447,8 @@ actor {
       Runtime.trap("Unauthorized: Only users can view appointments");
     };
 
-    let patientOwned = appointments.values().toArray().filter(
-      func(a) { a.patientId == caller }
-    );
-
-    let doctorOwned = appointments.values().toArray().filter(
-      func(a) { a.doctorId == caller }
-    );
-
+    let patientOwned = appointments.values().toArray().filter(func(a) { a.patientId == caller });
+    let doctorOwned = appointments.values().toArray().filter(func(a) { a.doctorId == caller });
     let combined : List.List<Appointment> = List.fromArray<Appointment>(patientOwned.concat(doctorOwned));
     combined.toArray();
   };
@@ -557,9 +514,7 @@ actor {
 
   public query ({ caller }) func getMedicalReport(reportId : Text) : async MedicalReport {
     switch (medicalReports.get(reportId)) {
-      case (null) {
-        Runtime.trap("Report does not exist");
-      };
+      case (null) { Runtime.trap("Report does not exist") };
       case (?report) {
         if (not AccessControl.isAdmin(accessControlState, caller)) {
           if (report.patientId != caller and report.doctorId != caller) {
@@ -568,13 +523,11 @@ actor {
         };
 
         if (report.patientId == caller and not report.isPremium) {
-          let teaser : MedicalReport = {
-            report with
+          { report with
             content = "Upgrade to Premium to view full report";
             diagnosis = "Upgrade to view";
             prescription = "Upgrade to view";
           };
-          teaser;
         } else {
           report;
         };
@@ -588,29 +541,22 @@ actor {
     };
 
     let patientReports = medicalReports.values().toArray().filter(
-      func(r : MedicalReport) : Bool {
-        r.patientId == caller
-      }
+      func(r : MedicalReport) : Bool { r.patientId == caller }
     );
 
     let doctorReports = medicalReports.values().toArray().filter(
-      func(r : MedicalReport) : Bool {
-        r.doctorId == caller
-      }
+      func(r : MedicalReport) : Bool { r.doctorId == caller }
     );
 
     let gatedPatientReports = patientReports.map(
       func(report : MedicalReport) : MedicalReport {
         if (not report.isPremium) {
-          {
-            report with
+          { report with
             content = "Upgrade to Premium to view full report";
             diagnosis = "Upgrade to view";
             prescription = "Upgrade to view";
           };
-        } else {
-          report;
-        };
+        } else { report };
       }
     );
 
@@ -625,24 +571,15 @@ actor {
     };
 
     switch (patients.get(caller)) {
-      case (null) {
-        Runtime.trap("Patient does not exist");
-      };
+      case (null) { Runtime.trap("Patient does not exist") };
       case (?currentPatient) {
         let sessionStatus = await Stripe.getSessionStatus(getStripeConfig(), paymentSessionId, transform);
-
         switch (sessionStatus) {
           case (#completed _) {
-            let updatedPatient = {
-              currentPatient with
-              subscriptionTier = #premium;
-            };
-            patients.add(caller, updatedPatient);
+            patients.add(caller, { currentPatient with subscriptionTier = #premium });
             premiumSubscribers += 1;
           };
-          case (#failed _) {
-            Runtime.trap("Payment not completed");
-          };
+          case (#failed _) { Runtime.trap("Payment not completed") };
         };
       };
     };
@@ -679,33 +616,18 @@ actor {
     if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
       Runtime.trap("Unauthorized: Only admins can perform this action");
     };
-
     let now = getCurrentTimestamp();
-    let newItem = {
-      item with
-      createdAt = now;
-      updatedAt = now;
-    };
-
-    inventory.add(item.id, newItem);
+    inventory.add(item.id, { item with createdAt = now; updatedAt = now });
   };
 
   public shared ({ caller }) func updateInventoryItem(item : InventoryItem) : async () {
     if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
       Runtime.trap("Unauthorized: Only admins can perform this action");
     };
-
     switch (inventory.get(item.id)) {
-      case (null) {
-        Runtime.trap("Inventory item does not exist");
-      };
+      case (null) { Runtime.trap("Inventory item does not exist") };
       case (?existingItem) {
-        let updatedItem = {
-          item with
-          createdAt = existingItem.createdAt;
-          updatedAt = getCurrentTimestamp();
-        };
-        inventory.add(item.id, updatedItem);
+        inventory.add(item.id, { item with createdAt = existingItem.createdAt; updatedAt = getCurrentTimestamp() });
       };
     };
   };
@@ -721,11 +643,8 @@ actor {
     if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
       Runtime.trap("Unauthorized: Only admins can view inventory");
     };
-
     switch (inventory.get(itemId)) {
-      case (null) {
-        Runtime.trap("Inventory item does not exist");
-      };
+      case (null) { Runtime.trap("Inventory item does not exist") };
       case (?item) { item };
     };
   };
@@ -774,7 +693,6 @@ actor {
     doctors.values().toArray();
   };
 
-
   public query func getDoctorDirectory() : async [DoctorEntry] {
     doctors.entries().toArray().map(
       func((id, profile) : (Principal, DoctorProfile)) : DoctorEntry {
@@ -795,15 +713,14 @@ actor {
       Runtime.trap("Doctor does not exist");
     };
     let reviewId = generateId("review");
-    let review : PatientReview = {
+    reviews.add(reviewId, {
       id = reviewId;
       patientId = caller;
       doctorId;
       rating;
       comment;
       createdAt = getCurrentTimestamp();
-    };
-    reviews.add(reviewId, review);
+    });
   };
 
   public query func getDoctorReviews(doctorId : Principal) : async [PatientReview] {
@@ -821,9 +738,7 @@ actor {
     );
     let patientIds = myAppointments.map(func(a : Appointment) : Principal { a.patientId });
     let unique = Map.empty<Principal, Bool>();
-    for (pid in patientIds.vals()) {
-      unique.add(pid, true);
-    };
+    for (pid in patientIds.vals()) { unique.add(pid, true) };
     unique.keys().toArray().filterMap(
       func(pid : Principal) : ?PatientProfile { patients.get(pid) }
     );

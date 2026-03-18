@@ -47,12 +47,14 @@ interface DoctorEntry {
 }
 
 function specialtyLabel(d: DoctorEntry): string {
-  const s = d.profile.specialty as unknown as Record<string, null>;
-  if ("cardiology" in s) return "cardiology";
-  if ("general" in s) return "general";
-  if ("dermatology" in s) return "dermatology";
-  if ("neurology" in s) return "neurology";
-  return String(d.profile.specialty);
+  const s = d.profile.specialty;
+  if (typeof s === "string") return s;
+  const obj = s as unknown as Record<string, null>;
+  if ("cardiology" in obj) return "cardiology";
+  if ("general" in obj) return "general";
+  if ("dermatology" in obj) return "dermatology";
+  if ("neurology" in obj) return "neurology";
+  return String(s);
 }
 
 function specialtyDisplay(d: DoctorEntry): string {
@@ -164,17 +166,21 @@ export default function PatientPortal() {
       setAppointments(appts);
       setReports(reps);
       setDoctors(doctorEntries);
+      let patProfile: PatientProfile | null = null;
       if (prof?.userType) {
         try {
           if (identity) {
-            const patProfile = await actor.getPatientProfile(
-              identity.getPrincipal(),
-            );
+            patProfile = await actor.getPatientProfile(identity.getPrincipal());
             setProfile(patProfile);
           }
         } catch {
-          // ignore
+          // not a patient
         }
+      }
+      if (!patProfile) {
+        toast.error("Please register as a patient first.");
+        navigate({ to: "/auth" });
+        return;
       }
     } catch (e) {
       toast.error(`Failed to load data: ${String(e)}`);
@@ -777,12 +783,15 @@ export default function PatientPortal() {
                 <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto pr-1">
                   {filteredDoctors.map((d, i) => {
                     const availKey = (() => {
-                      const a = d.profile.availability as unknown as Record<
-                        string,
-                        null
-                      >;
-                      if ("available" in a) return "available";
-                      if ("busy" in a) return "busy";
+                      const a = d.profile.availability;
+                      if (typeof a === "string") {
+                        if (a === "available") return "available";
+                        if (a === "busy") return "busy";
+                        return "unavailable";
+                      }
+                      const obj = a as unknown as Record<string, null>;
+                      if ("available" in obj) return "available";
+                      if ("busy" in obj) return "busy";
                       return "unavailable";
                     })();
                     const isSelected =

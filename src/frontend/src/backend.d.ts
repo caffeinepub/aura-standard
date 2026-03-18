@@ -185,8 +185,10 @@ export interface backendInterface {
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
     seedSampleDoctors(): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
+    submitReview(doctorId: Principal, rating: bigint, comment: string): Promise<void>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
     updateDoctorAvailability(status: AvailabilityStatus): Promise<void>;
+    updateDoctorProfile(profile: DoctorProfile): Promise<void>;
     updateInventoryItem(item: InventoryItem): Promise<void>;
     upgradeToPremiumSession(paymentSessionId: string): Promise<void>;
 }

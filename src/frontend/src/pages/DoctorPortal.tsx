@@ -186,15 +186,27 @@ export default function DoctorPortal() {
     if (!actor || !identity) return;
     setLoading(true);
     try {
-      const [appts, reps, prof] = await Promise.all([
+      let prof: DoctorProfile | null = null;
+      try {
+        prof = await actor.getDoctorProfile(identity.getPrincipal());
+      } catch {
+        toast.error("Please register as a doctor first.");
+        navigate({ to: "/auth" });
+        return;
+      }
+      const [appts, reps] = await Promise.all([
         actor.getMyAppointments(),
         actor.getMyMedicalReports(),
-        actor.getDoctorProfile(identity.getPrincipal()),
       ]);
       setAppointments(appts);
       setReports(reps);
       setProfile(prof);
-      setAvailable(prof.availability === AvailabilityStatus.available);
+      const availKey =
+        typeof prof.availability === "string"
+          ? prof.availability
+          : (Object.keys(prof.availability as Record<string, null>)[0] ??
+            "unavailable");
+      setAvailable(availKey === "available");
       setEditBio(prof.bio ?? "");
       setEditClinic(prof.clinicAddress ?? "");
       setEditYears(
@@ -288,12 +300,23 @@ export default function DoctorPortal() {
     if (!actor || !profile) return;
     setProfileSaving(true);
     try {
-      await actor.registerDoctor({
+      const updatedProfile = {
         ...profile,
         bio: editBio || undefined,
         clinicAddress: editClinic || undefined,
         yearsOfExperience: editYears ? BigInt(editYears) : undefined,
-      });
+      };
+      const rawActorD = actor as any;
+      if (typeof rawActorD.updateDoctorProfile === "function") {
+        await rawActorD.updateDoctorProfile(updatedProfile);
+      } else {
+        try {
+          await actor.registerDoctor(updatedProfile);
+        } catch (regErr) {
+          const errMsg = String(regErr);
+          if (!errMsg.includes("already registered")) throw regErr;
+        }
+      }
       toast.success("Profile updated.");
       void loadData();
     } catch (e) {
@@ -420,7 +443,14 @@ export default function DoctorPortal() {
               Welcome, Dr. {profile?.name ?? "…"}!
             </h1>
             <p className="text-muted-foreground mb-8">
-              Specialty: {profile?.specialty}
+              Specialty:{" "}
+              {profile
+                ? typeof profile.specialty === "string"
+                  ? profile.specialty
+                  : (Object.keys(
+                      profile.specialty as Record<string, null>,
+                    )[0] ?? "")
+                : ""}
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
               {[
@@ -814,7 +844,11 @@ export default function DoctorPortal() {
                         Specialty
                       </Label>
                       <p className="font-medium capitalize">
-                        {profile.specialty}
+                        {typeof profile.specialty === "string"
+                          ? profile.specialty
+                          : (Object.keys(
+                              profile.specialty as Record<string, null>,
+                            )[0] ?? "")}
                       </p>
                     </div>
                     <div>
