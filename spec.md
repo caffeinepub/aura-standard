@@ -1,28 +1,26 @@
 # Aura Standard
 
 ## Current State
-- DoctorPortal has tabs: dashboard, queue (patient queue), reports, profile
-- No patient listing section or reviews system exists anywhere
-- Backend has appointments with patientId but no review/rating model
+Patient booking dialog shows all doctors as clickable cards; patient must manually select a doctor card (which internally uses the doctor's Principal ID).
 
 ## Requested Changes (Diff)
 
 ### Add
-- `PatientReview` type in backend: id, patientId, doctorId, rating (1-5), comment, createdAt
-- `submitReview(doctorId, rating, comment)` -- patients can submit a review after a completed appointment
-- `getDoctorReviews(doctorId)` -- public query returning reviews for a doctor
-- `getMyPatients()` -- doctor query returning list of unique patients who have had appointments with the doctor (with PatientProfile)
-- DoctorPortal: new "Patients" tab showing list of patients with name, gender, appointment count
-- DoctorPortal: new "Reviews" tab showing star ratings, reviewer info, comments, and average rating summary
+- Department search/filter input at the top of the booking dialog
+- Filter doctor cards in real-time based on entered department name
 
 ### Modify
-- DoctorPortal Tab type to include `"patients"` and `"reviews"`
-- Sidebar nav to include Patients and Reviews links
+- Booking dialog: add a text input labelled "Department" that filters the doctor list
+- When one doctor remains after filtering, auto-select them
+- Keep existing doctor card selection for cases with multiple matches
+- Confirm button validation: still requires a doctor to be selected, but selection can happen via filter-then-auto-select
 
 ### Remove
-- Nothing
+- Nothing removed; doctor ID handling stays internal (not exposed to user)
 
 ## Implementation Plan
-1. Add PatientReview type + state map to backend
-2. Add submitReview, getDoctorReviews, getMyPatients backend functions
-3. Update DoctorPortal frontend: add Patients and Reviews tabs with UI
+1. Add `bookDeptFilter` state string
+2. Derive `filteredDoctors` from `doctors` filtered by specialty matching the input
+3. Auto-select when `filteredDoctors.length === 1`
+4. Render department filter input above doctor card list
+5. Reset filter on dialog close

@@ -21,11 +21,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActor } from "@/hooks/useActor";
 import { useInternetIdentity } from "@/hooks/useInternetIdentity";
-import { Principal } from "@icp-sdk/core/principal";
+import type { Principal } from "@icp-sdk/core/principal";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Activity,
-  AlertCircle,
   Calendar,
   CheckCircle,
   Clock,
@@ -41,6 +40,26 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 type Tab = "dashboard" | "appointments" | "reports" | "subscription";
+
+interface DoctorEntry {
+  id: Principal;
+  profile: DoctorProfile;
+}
+
+function specialtyLabel(d: DoctorEntry): string {
+  const s = d.profile.specialty as unknown as Record<string, null>;
+  if ("cardiology" in s) return "cardiology";
+  if ("general" in s) return "general";
+  if ("dermatology" in s) return "dermatology";
+  if ("neurology" in s) return "neurology";
+  return String(d.profile.specialty);
+}
+
+function specialtyDisplay(d: DoctorEntry): string {
+  const label = specialtyLabel(d);
+  if (label === "general") return "General Practice";
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
 
 function statusBadge(status: AppointmentStatus) {
   switch (status) {
@@ -82,15 +101,16 @@ export default function PatientPortal() {
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reports, setReports] = useState<MedicalReport[]>([]);
-  const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
+  const [doctors, setDoctors] = useState<DoctorEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Book appointment modal
   const [bookOpen, setBookOpen] = useState(false);
-  const [bookDoctorId, setBookDoctorId] = useState("");
+  const [bookDoctorId, setBookDoctorId] = useState<Principal | null>(null);
   const [bookDateTime, setBookDateTime] = useState("");
   const [bookReason, setBookReason] = useState("");
   const [booking, setBooking] = useState(false);
+  const [bookDeptFilter, setBookDeptFilter] = useState("");
 
   // Stripe session handling
   const [stripeProcessing, setStripeProcessing] = useState(false);
@@ -117,22 +137,38 @@ export default function PatientPortal() {
     if (!actor) return;
     setLoading(true);
     try {
-      const [appts, reps, docs, prof] = await Promise.all([
+      // Seed sample doctors, then fetch directory via raw actor
+      const rawActor = actor as any;
+      try {
+        if (typeof rawActor.seedSampleDoctors === "function") {
+          await rawActor.seedSampleDoctors();
+        }
+      } catch {
+        // ignore if already seeded or unsupported
+      }
+
+      let doctorEntries: DoctorEntry[] = [];
+      try {
+        if (typeof rawActor.getDoctorDirectory === "function") {
+          doctorEntries = await rawActor.getDoctorDirectory();
+        }
+      } catch {
+        // fallback: no doctors
+      }
+
+      const [appts, reps, prof] = await Promise.all([
         actor.getMyAppointments(),
         actor.getMyMedicalReports(),
-        actor.getAllDoctors(),
         actor.getCallerUserProfile(),
       ]);
       setAppointments(appts);
       setReports(reps);
-      setDoctors(docs);
+      setDoctors(doctorEntries);
       if (prof?.userType) {
-        // Load full patient profile
         try {
-          const identity2 = identity;
-          if (identity2) {
+          if (identity) {
             const patProfile = await actor.getPatientProfile(
-              identity2.getPrincipal(),
+              identity.getPrincipal(),
             );
             setProfile(patProfile);
           }
@@ -156,7 +192,6 @@ export default function PatientPortal() {
         await actor.upgradeToPremiumSession(sessionId);
         toast.success("Welcome to Premium! Your subscription is now active.");
         void loadData();
-        // Remove session_id from URL
         navigate({ to: "/patient", replace: true });
       } else if (status.__kind__ === "failed") {
         toast.error(`Payment failed: ${status.failed.error}`);
@@ -170,16 +205,16 @@ export default function PatientPortal() {
   }
 
   async function handleBookAppointment() {
-    if (!actor) return;
+    if (!actor || !bookDoctorId) return;
     setBooking(true);
     try {
-      const principal = Principal.fromText(bookDoctorId);
-      await actor.bookAppointment(principal, bookDateTime, bookReason);
+      await actor.bookAppointment(bookDoctorId, bookDateTime, bookReason);
       toast.success("Appointment booked!");
       setBookOpen(false);
-      setBookDoctorId("");
+      setBookDoctorId(null);
       setBookDateTime("");
       setBookReason("");
+      setBookDeptFilter("");
       void loadData();
     } catch (e) {
       toast.error(`Booking failed: ${String(e)}`);
@@ -229,6 +264,14 @@ export default function PatientPortal() {
       a.status === AppointmentStatus.confirmed ||
       a.status === AppointmentStatus.pending,
   );
+
+  const filteredDoctors = bookDeptFilter.trim()
+    ? doctors.filter((d) =>
+        specialtyLabel(d)
+          .toLowerCase()
+          .includes(bookDeptFilter.trim().toLowerCase()),
+      )
+    : doctors;
 
   const navItems: { id: Tab; label: string; icon: React.ReactNode }[] = [
     {
@@ -684,104 +727,122 @@ export default function PatientPortal() {
       </main>
 
       {/* Book Appointment Dialog */}
-      <Dialog open={bookOpen} onOpenChange={setBookOpen}>
+      <Dialog
+        open={bookOpen}
+        onOpenChange={(open) => {
+          setBookOpen(open);
+          if (!open) {
+            setBookDeptFilter("");
+            setBookDoctorId(null);
+          }
+        }}
+      >
         <DialogContent data-ocid="patient.book.dialog">
           <DialogHeader>
             <DialogTitle>Book an Appointment</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            {/* Department filter */}
+            <div className="space-y-1">
+              <Label>Department</Label>
+              <Input
+                placeholder="e.g. Cardiology, General Practice…"
+                value={bookDeptFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBookDeptFilter(val);
+                  const matches = doctors.filter((d) =>
+                    specialtyLabel(d)
+                      .toLowerCase()
+                      .includes(val.trim().toLowerCase()),
+                  );
+                  if (matches.length === 1) setBookDoctorId(matches[0].id);
+                }}
+                data-ocid="patient.book.dept_filter"
+              />
+            </div>
             <div className="space-y-2">
               <Label>Select a Doctor</Label>
               {doctors.length === 0 ? (
                 <div className="text-sm text-muted-foreground py-4 text-center border rounded-lg bg-muted/20">
-                  No doctors registered yet.
+                  No doctors available at the moment. Please try again later.
+                </div>
+              ) : bookDeptFilter.trim() !== "" &&
+                filteredDoctors.length === 0 ? (
+                <div className="text-sm text-muted-foreground py-4 text-center border rounded-lg bg-muted/20">
+                  No doctors found for &ldquo;{bookDeptFilter}&rdquo;. Try a
+                  different department name.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto pr-1">
-                  {doctors
-                    .filter((d) => d.name)
-                    .map((d, i) => {
-                      const specialtyLabel = (() => {
-                        const s = d.specialty as unknown as Record<
-                          string,
-                          null
-                        >;
-                        if ("cardiology" in s) return "Cardiology";
-                        if ("general" in s) return "General";
-                        if ("dermatology" in s) return "Dermatology";
-                        if ("neurology" in s) return "Neurology";
-                        return String(d.specialty);
-                      })();
-                      const availKey = (() => {
-                        const a = d.availability as unknown as Record<
-                          string,
-                          null
-                        >;
-                        if ("available" in a) return "available";
-                        if ("busy" in a) return "busy";
-                        return "unavailable";
-                      })();
-                      const isSelected =
-                        bookDoctorId ===
-                        (d.licenseNumber || d.email || String(i));
-                      return (
-                        <button
-                          key={d.licenseNumber || d.email || String(i)}
-                          type="button"
-                          data-ocid={`patient.book.doctor.item.${i + 1}`}
-                          onClick={() =>
-                            setBookDoctorId(
-                              d.licenseNumber || d.email || String(i),
-                            )
-                          }
-                          className={`w-full text-left p-3 rounded-lg border-2 transition-all ${
-                            isSelected
-                              ? "border-primary bg-primary/5"
-                              : "border-border bg-card hover:border-primary/40 hover:bg-muted/30"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="font-semibold text-sm">{d.name}</p>
-                              <Badge className="mt-1 text-xs bg-primary/10 text-primary border-primary/20">
-                                {specialtyLabel}
-                              </Badge>
-                            </div>
-                            <Badge
-                              className={
-                                availKey === "available"
-                                  ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-                                  : availKey === "busy"
-                                    ? "bg-amber-100 text-amber-700 border-amber-200"
-                                    : "bg-gray-100 text-gray-500 border-gray-200"
-                              }
-                            >
-                              {availKey === "available"
-                                ? "Available"
-                                : availKey === "busy"
-                                  ? "Busy"
-                                  : "Unavailable"}
+                  {filteredDoctors.map((d, i) => {
+                    const availKey = (() => {
+                      const a = d.profile.availability as unknown as Record<
+                        string,
+                        null
+                      >;
+                      if ("available" in a) return "available";
+                      if ("busy" in a) return "busy";
+                      return "unavailable";
+                    })();
+                    const isSelected =
+                      bookDoctorId?.toString() === d.id.toString();
+                    return (
+                      <button
+                        key={d.id.toString()}
+                        type="button"
+                        data-ocid={`patient.book.doctor.item.${i + 1}`}
+                        onClick={() => setBookDoctorId(d.id)}
+                        className={`w-full text-left p-3 rounded-lg border-2 transition-all ${
+                          isSelected
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-card hover:border-primary/40 hover:bg-muted/30"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm">
+                              {d.profile.name}
+                            </p>
+                            <Badge className="mt-1 text-xs bg-primary/10 text-primary border-primary/20">
+                              {specialtyDisplay(d)}
                             </Badge>
+                            {d.profile.bio && (
+                              <p className="text-xs text-muted-foreground mt-1 truncate">
+                                {d.profile.bio}
+                              </p>
+                            )}
+                            {d.profile.yearsOfExperience !== undefined && (
+                              <p className="text-xs text-muted-foreground">
+                                {String(d.profile.yearsOfExperience)} yrs
+                                experience
+                              </p>
+                            )}
                           </div>
-                        </button>
-                      );
-                    })}
+                          <Badge
+                            className={`shrink-0 ${
+                              availKey === "available"
+                                ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                                : availKey === "busy"
+                                  ? "bg-amber-100 text-amber-700 border-amber-200"
+                                  : "bg-gray-100 text-gray-500 border-gray-200"
+                            }`}
+                          >
+                            {availKey === "available"
+                              ? "Available"
+                              : availKey === "busy"
+                                ? "Busy"
+                                : "Unavailable"}
+                          </Badge>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-              {/* Hidden input to hold doctor ID - use license as identifier since getAllDoctors has no Principal */}
-              <p className="text-xs text-muted-foreground">
-                Can't find your doctor? Enter their Principal ID directly:
-              </p>
-              <Input
-                value={bookDoctorId}
-                onChange={(e) => setBookDoctorId(e.target.value)}
-                placeholder="Doctor Principal ID (e.g. aaaaa-bbbbb-...)"
-                className="text-xs"
-                data-ocid="patient.book.input"
-              />
             </div>
             <div className="space-y-1">
-              <Label>Date & Time</Label>
+              <Label>Date &amp; Time</Label>
               <Input
                 type="datetime-local"
                 value={bookDateTime}
@@ -803,7 +864,11 @@ export default function PatientPortal() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setBookOpen(false)}
+              onClick={() => {
+                setBookOpen(false);
+                setBookDeptFilter("");
+                setBookDoctorId(null);
+              }}
               data-ocid="patient.book.cancel_button"
             >
               Cancel

@@ -24,10 +24,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useActor } from "@/hooks/useActor";
 import { useInternetIdentity } from "@/hooks/useInternetIdentity";
-import { useNavigate } from "@tanstack/react-router";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Activity,
+  BarChart2,
   Loader2,
   ShieldCheck,
   Stethoscope,
@@ -36,7 +36,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-type RegistrationRole = "patient" | "doctor";
+type RegistrationRole = "patient" | "doctor" | "admin";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -238,7 +238,7 @@ export default function AuthPage() {
             </div>
 
             {/* Role selector */}
-            <div className="grid grid-cols-2 gap-4 mb-8">
+            <div className="grid grid-cols-3 gap-4 mb-8">
               <button
                 type="button"
                 onClick={() => setRole("patient")}
@@ -250,7 +250,11 @@ export default function AuthPage() {
                 data-ocid="auth.radio"
               >
                 <User
-                  className={`w-6 h-6 mb-2 ${role === "patient" ? "text-primary" : "text-muted-foreground"}`}
+                  className={`w-6 h-6 mb-2 ${
+                    role === "patient"
+                      ? "text-primary"
+                      : "text-muted-foreground"
+                  }`}
                 />
                 <div className="font-semibold">Patient</div>
                 <div className="text-xs text-muted-foreground">
@@ -268,16 +272,67 @@ export default function AuthPage() {
                 data-ocid="auth.radio"
               >
                 <Stethoscope
-                  className={`w-6 h-6 mb-2 ${role === "doctor" ? "text-primary" : "text-muted-foreground"}`}
+                  className={`w-6 h-6 mb-2 ${
+                    role === "doctor" ? "text-primary" : "text-muted-foreground"
+                  }`}
                 />
                 <div className="font-semibold">Doctor</div>
                 <div className="text-xs text-muted-foreground">
                   Manage patients & create reports
                 </div>
               </button>
+              <button
+                type="button"
+                onClick={() => setRole("admin")}
+                className={`p-4 rounded-xl border-2 text-left transition-all ${
+                  role === "admin"
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/40"
+                }`}
+                data-ocid="auth.radio"
+              >
+                <BarChart2
+                  className={`w-6 h-6 mb-2 ${
+                    role === "admin" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                />
+                <div className="font-semibold">Admin</div>
+                <div className="text-xs text-muted-foreground">
+                  Hospital operations & finance
+                </div>
+              </button>
             </div>
 
-            {role === "patient" ? (
+            {role === "admin" ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Admin Portal Access</CardTitle>
+                  <CardDescription>
+                    Administrative access is restricted to verified hospital
+                    staff.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  <div className="flex items-start gap-4 p-4 bg-blue-50 rounded-xl border border-blue-100">
+                    <ShieldCheck className="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-blue-800">
+                      Sign in with Internet Identity to access the Admin Portal.
+                      Your account will be verified for admin privileges before
+                      access is granted.
+                    </p>
+                  </div>
+                  <Link to="/admin">
+                    <Button
+                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                      data-ocid="auth.primary_button"
+                    >
+                      <BarChart2 className="w-4 h-4 mr-2" />
+                      Go to Admin Portal
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : role === "patient" ? (
               <Card>
                 <CardHeader>
                   <CardTitle>Patient Information</CardTitle>

@@ -159,6 +159,7 @@ actor {
   let reviews = Map.empty<Text, PatientReview>();
   let userProfiles = Map.empty<Principal, UserProfile>();
   var premiumSubscribers : Nat = 0;
+  var sampleDoctorsSeeded : Bool = false;
 
   var stripeConfig : ?Stripe.StripeConfiguration = null;
 
@@ -198,6 +199,57 @@ actor {
 
   func isDoctor(principal : Principal) : Bool {
     doctors.containsKey(principal);
+  };
+
+  // *** SAMPLE DATA ***
+  // Seeds 3 sample doctors for demo purposes. Idempotent.
+  public shared func seedSampleDoctors() : async () {
+    if (sampleDoctorsSeeded) { return };
+
+    let doc1Id = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai");
+    let doc2Id = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    let doc3Id = Principal.fromText("r7inp-6aaaa-aaaaa-aaabq-cai");
+
+    doctors.add(doc1Id, {
+      name = "Dr. Sarah Mitchell";
+      email = "s.mitchell@aurastandard.health";
+      specialty = #cardiology;
+      availability = #available;
+      licenseNumber = "CARD-2019-001";
+      clinicAddress = ?"Cardiology Wing, Floor 3";
+      phoneNumber = "+1-555-0101";
+      yearsOfExperience = ?12;
+      bio = ?"Specialist in preventive cardiology and heart disease management with over 12 years of experience.";
+    });
+    userProfiles.add(doc1Id, { name = "Dr. Sarah Mitchell"; userType = #doctor });
+
+    doctors.add(doc2Id, {
+      name = "Dr. James Okafor";
+      email = "j.okafor@aurastandard.health";
+      specialty = #general;
+      availability = #available;
+      licenseNumber = "GP-2015-042";
+      clinicAddress = ?"General Practice, Floor 1";
+      phoneNumber = "+1-555-0202";
+      yearsOfExperience = ?9;
+      bio = ?"Experienced general practitioner focused on family health, preventive care, and chronic disease management.";
+    });
+    userProfiles.add(doc2Id, { name = "Dr. James Okafor"; userType = #doctor });
+
+    doctors.add(doc3Id, {
+      name = "Dr. Priya Sharma";
+      email = "p.sharma@aurastandard.health";
+      specialty = #neurology;
+      availability = #available;
+      licenseNumber = "NEURO-2017-088";
+      clinicAddress = ?"Neurology Dept, Floor 4";
+      phoneNumber = "+1-555-0303";
+      yearsOfExperience = ?8;
+      bio = ?"Neurologist specializing in headache disorders, epilepsy, and neurodegenerative diseases.";
+    });
+    userProfiles.add(doc3Id, { name = "Dr. Priya Sharma"; userType = #doctor });
+
+    sampleDoctorsSeeded := true;
   };
 
   // *** USER PROFILE MANAGEMENT ***

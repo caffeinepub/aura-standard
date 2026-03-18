@@ -26,6 +26,7 @@ const features = [
       "Subscription Management",
     ],
     color: "bg-rose-50 text-rose-600",
+    link: "/auth",
   },
   {
     icon: Stethoscope,
@@ -39,6 +40,7 @@ const features = [
       "Clinical Dashboard",
     ],
     color: "bg-teal-50 text-teal-600",
+    link: "/auth",
   },
   {
     icon: BarChart2,
@@ -52,6 +54,7 @@ const features = [
       "Appointment Oversight",
     ],
     color: "bg-blue-50 text-blue-600",
+    link: "/admin",
   },
 ];
 
@@ -194,7 +197,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.15 }}
-              className="bg-card rounded-2xl p-8 shadow-sm border border-border hover:shadow-md transition-shadow"
+              className="bg-card rounded-2xl p-8 shadow-sm border border-border hover:shadow-md transition-shadow flex flex-col"
             >
               <div
                 className={`w-12 h-12 rounded-xl flex items-center justify-center mb-5 ${f.color}`}
@@ -205,7 +208,7 @@ export default function LandingPage() {
               <p className="text-muted-foreground text-sm mb-5">
                 {f.description}
               </p>
-              <ul className="space-y-2">
+              <ul className="space-y-2 mb-6 flex-1">
                 {f.items.map((item) => (
                   <li key={item} className="flex items-center gap-2 text-sm">
                     <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
@@ -213,6 +216,14 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
+              <Link to={f.link as "/auth" | "/admin"} data-ocid="portals.link">
+                <Button
+                  variant="outline"
+                  className="w-full border-primary text-primary hover:bg-primary hover:text-white transition-colors"
+                >
+                  Enter Portal <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </Link>
             </motion.div>
           ))}
         </div>

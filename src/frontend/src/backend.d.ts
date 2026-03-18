@@ -42,6 +42,10 @@ export interface DoctorProfile {
     licenseNumber: string;
     phoneNumber: string;
 }
+export interface DoctorEntry {
+    id: Principal;
+    profile: DoctorProfile;
+}
 export interface http_header {
     value: string;
     name: string;
@@ -164,6 +168,7 @@ export interface backendInterface {
     getAppointment(appointmentId: string): Promise<Appointment>;
     getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
+    getDoctorDirectory(): Promise<Array<DoctorEntry>>;
     getDoctorProfile(doctorId: Principal): Promise<DoctorProfile>;
     getFinancialSummary(): Promise<FinancialSummary>;
     getInventoryItem(itemId: string): Promise<InventoryItem>;
@@ -178,6 +183,7 @@ export interface backendInterface {
     registerDoctor(profile: DoctorProfile): Promise<void>;
     registerPatient(profile: PatientProfile): Promise<void>;
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
+    seedSampleDoctors(): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
     updateDoctorAvailability(status: AvailabilityStatus): Promise<void>;
