@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/assets/fonts/PlusJakartaSans.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --radius: 0.75rem;
+    /* Deep teal #0B6A6E => oklch ~0.46 0.09 194 */
+    --background: 0.968 0.005 200;
+    --foreground: 0.18 0.02 220;
+    --card: 1 0 0;
+    --card-foreground: 0.18 0.02 220;
+    --popover: 1 0 0;
+    --popover-foreground: 0.18 0.02 220;
+    --primary: 0.46 0.09 194;
+    --primary-foreground: 1 0 0;
+    --secondary: 0.93 0.01 195;
+    --secondary-foreground: 0.46 0.09 194;
+    --muted: 0.94 0.005 200;
+    --muted-foreground: 0.52 0.015 210;
+    --accent: 0.9 0.03 194;
+    --accent-foreground: 0.35 0.08 194;
+    --destructive: 0.577 0.245 27.325;
+    --destructive-foreground: 1 0 0;
+    --border: 0.9 0.008 200;
+    --input: 0.9 0.008 200;
+    --ring: 0.46 0.09 194;
+    --chart-1: 0.46 0.09 194;
+    --chart-2: 0.62 0.12 160;
+    --chart-3: 0.55 0.14 240;
+    --chart-4: 0.72 0.14 85;
+    --chart-5: 0.65 0.18 30;
+    --sidebar: 0.46 0.09 194;
+    --sidebar-foreground: 1 0 0;
+    --sidebar-primary: 0.75 0.06 194;
+    --sidebar-primary-foreground: 1 0 0;
+    --sidebar-accent: 0.38 0.08 194;
+    --sidebar-accent-foreground: 1 0 0;
+    --sidebar-border: 0.38 0.07 194;
+    --sidebar-ring: 0.75 0.06 194;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  }
+}
