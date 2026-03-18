@@ -27,6 +27,7 @@ export type AppointmentStatus = { 'cancelled' : null } |
 export type AvailabilityStatus = { 'busy' : null } |
   { 'available' : null } |
   { 'unavailable' : null };
+export interface DoctorEntry { 'id' : Principal, 'profile' : DoctorProfile }
 export interface DoctorProfile {
   'bio' : [] | [string],
   'yearsOfExperience' : [] | [bigint],
@@ -84,6 +85,14 @@ export interface PatientProfile {
   'address' : [] | [string],
   'gender' : string,
   'phoneNumber' : string,
+}
+export interface PatientReview {
+  'id' : string,
+  'doctorId' : Principal,
+  'patientId' : Principal,
+  'createdAt' : bigint,
+  'comment' : string,
+  'rating' : bigint,
 }
 export interface ShoppingItem {
   'productName' : string,
@@ -176,12 +185,15 @@ export interface _SERVICE {
   'getAppointment' : ActorMethod<[string], Appointment>,
   'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
+  'getDoctorDirectory' : ActorMethod<[], Array<DoctorEntry>>,
   'getDoctorProfile' : ActorMethod<[Principal], DoctorProfile>,
+  'getDoctorReviews' : ActorMethod<[Principal], Array<PatientReview>>,
   'getFinancialSummary' : ActorMethod<[], FinancialSummary>,
   'getInventoryItem' : ActorMethod<[string], InventoryItem>,
   'getMedicalReport' : ActorMethod<[string], MedicalReport>,
   'getMyAppointments' : ActorMethod<[], Array<Appointment>>,
   'getMyMedicalReports' : ActorMethod<[], Array<MedicalReport>>,
+  'getMyPatients' : ActorMethod<[], Array<PatientProfile>>,
   'getPatientProfile' : ActorMethod<[Principal], PatientProfile>,
   'getStripeSessionStatus' : ActorMethod<[string], StripeSessionStatus>,
   'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
@@ -190,9 +202,12 @@ export interface _SERVICE {
   'registerDoctor' : ActorMethod<[DoctorProfile], undefined>,
   'registerPatient' : ActorMethod<[PatientProfile], undefined>,
   'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
+  'seedSampleDoctors' : ActorMethod<[], undefined>,
   'setStripeConfiguration' : ActorMethod<[StripeConfiguration], undefined>,
+  'submitReview' : ActorMethod<[Principal, bigint, string], undefined>,
   'transform' : ActorMethod<[TransformationInput], TransformationOutput>,
   'updateDoctorAvailability' : ActorMethod<[AvailabilityStatus], undefined>,
+  'updateDoctorProfile' : ActorMethod<[DoctorProfile], undefined>,
   'updateInventoryItem' : ActorMethod<[InventoryItem], undefined>,
   'upgradeToPremiumSession' : ActorMethod<[string], undefined>,
 }

@@ -157,6 +157,14 @@ export interface ShoppingItem {
     priceInCents: bigint;
     productDescription: string;
 }
+export interface PatientReview {
+    id: string;
+    doctorId: Principal;
+    patientId: Principal;
+    createdAt: bigint;
+    comment: string;
+    rating: bigint;
+}
 export interface TransformationInput {
     context: Uint8Array;
     response: http_request_result;
@@ -200,6 +208,10 @@ export interface MedicalReport {
     isPremium: boolean;
     diagnosis: string;
     appointmentId: string;
+}
+export interface DoctorEntry {
+    id: Principal;
+    profile: DoctorProfile;
 }
 export interface _CaffeineStorageRefillResult {
     success?: boolean;
@@ -264,12 +276,15 @@ export interface backendInterface {
     getAppointment(appointmentId: string): Promise<Appointment>;
     getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
+    getDoctorDirectory(): Promise<Array<DoctorEntry>>;
     getDoctorProfile(doctorId: Principal): Promise<DoctorProfile>;
+    getDoctorReviews(doctorId: Principal): Promise<Array<PatientReview>>;
     getFinancialSummary(): Promise<FinancialSummary>;
     getInventoryItem(itemId: string): Promise<InventoryItem>;
     getMedicalReport(reportId: string): Promise<MedicalReport>;
     getMyAppointments(): Promise<Array<Appointment>>;
     getMyMedicalReports(): Promise<Array<MedicalReport>>;
+    getMyPatients(): Promise<Array<PatientProfile>>;
     getPatientProfile(patientId: Principal): Promise<PatientProfile>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
     getUserProfile(user: Principal): Promise<UserProfile | null>;
@@ -278,13 +293,16 @@ export interface backendInterface {
     registerDoctor(profile: DoctorProfile): Promise<void>;
     registerPatient(profile: PatientProfile): Promise<void>;
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
+    seedSampleDoctors(): Promise<void>;
     setStripeConfiguration(config: StripeConfiguration): Promise<void>;
+    submitReview(doctorId: Principal, rating: bigint, comment: string): Promise<void>;
     transform(input: TransformationInput): Promise<TransformationOutput>;
     updateDoctorAvailability(status: AvailabilityStatus): Promise<void>;
+    updateDoctorProfile(profile: DoctorProfile): Promise<void>;
     updateInventoryItem(item: InventoryItem): Promise<void>;
     upgradeToPremiumSession(paymentSessionId: string): Promise<void>;
 }
-import type { Appointment as _Appointment, AppointmentStatus as _AppointmentStatus, AvailabilityStatus as _AvailabilityStatus, DoctorProfile as _DoctorProfile, DoctorSpecialty as _DoctorSpecialty, PatientProfile as _PatientProfile, StripeSessionStatus as _StripeSessionStatus, SubscriptionTier as _SubscriptionTier, UserProfile as _UserProfile, UserRole as _UserRole, _CaffeineStorageRefillInformation as __CaffeineStorageRefillInformation, _CaffeineStorageRefillResult as __CaffeineStorageRefillResult } from "./declarations/backend.did.d.ts";
+import type { Appointment as _Appointment, AppointmentStatus as _AppointmentStatus, AvailabilityStatus as _AvailabilityStatus, DoctorEntry as _DoctorEntry, DoctorProfile as _DoctorProfile, DoctorSpecialty as _DoctorSpecialty, PatientProfile as _PatientProfile, StripeSessionStatus as _StripeSessionStatus, SubscriptionTier as _SubscriptionTier, UserProfile as _UserProfile, UserRole as _UserRole, _CaffeineStorageRefillInformation as __CaffeineStorageRefillInformation, _CaffeineStorageRefillResult as __CaffeineStorageRefillResult } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _caffeineStorageBlobIsLive(arg0: Uint8Array): Promise<boolean> {
@@ -609,6 +627,20 @@ export class Backend implements backendInterface {
             return from_candid_UserRole_n32(this._uploadFile, this._downloadFile, result);
         }
     }
+    async getDoctorDirectory(): Promise<Array<DoctorEntry>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getDoctorDirectory();
+                return from_candid_vec_n34(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getDoctorDirectory();
+            return from_candid_vec_n34(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getDoctorProfile(arg0: Principal): Promise<DoctorProfile> {
         if (this.processError) {
             try {
@@ -621,6 +653,20 @@ export class Backend implements backendInterface {
         } else {
             const result = await this.actor.getDoctorProfile(arg0);
             return from_candid_DoctorProfile_n16(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getDoctorReviews(arg0: Principal): Promise<Array<PatientReview>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getDoctorReviews(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getDoctorReviews(arg0);
+            return result;
         }
     }
     async getFinancialSummary(): Promise<FinancialSummary> {
@@ -693,6 +739,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async getMyPatients(): Promise<Array<PatientProfile>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getMyPatients();
+                return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getMyPatients();
+            return from_candid_vec_n23(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getPatientProfile(arg0: Principal): Promise<PatientProfile> {
         if (this.processError) {
             try {
@@ -711,14 +771,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getStripeSessionStatus(arg0);
-                return from_candid_StripeSessionStatus_n34(this._uploadFile, this._downloadFile, result);
+                return from_candid_StripeSessionStatus_n37(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getStripeSessionStatus(arg0);
-            return from_candid_StripeSessionStatus_n34(this._uploadFile, this._downloadFile, result);
+            return from_candid_StripeSessionStatus_n37(this._uploadFile, this._downloadFile, result);
         }
     }
     async getUserProfile(arg0: Principal): Promise<UserProfile | null> {
@@ -766,42 +826,56 @@ export class Backend implements backendInterface {
     async registerDoctor(arg0: DoctorProfile): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.registerDoctor(to_candid_DoctorProfile_n37(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.registerDoctor(to_candid_DoctorProfile_n40(this._uploadFile, this._downloadFile, arg0));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.registerDoctor(to_candid_DoctorProfile_n37(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.registerDoctor(to_candid_DoctorProfile_n40(this._uploadFile, this._downloadFile, arg0));
             return result;
         }
     }
     async registerPatient(arg0: PatientProfile): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.registerPatient(to_candid_PatientProfile_n43(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.registerPatient(to_candid_PatientProfile_n46(this._uploadFile, this._downloadFile, arg0));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.registerPatient(to_candid_PatientProfile_n43(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.registerPatient(to_candid_PatientProfile_n46(this._uploadFile, this._downloadFile, arg0));
             return result;
         }
     }
     async saveCallerUserProfile(arg0: UserProfile): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.saveCallerUserProfile(to_candid_UserProfile_n47(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.saveCallerUserProfile(to_candid_UserProfile_n50(this._uploadFile, this._downloadFile, arg0));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.saveCallerUserProfile(to_candid_UserProfile_n47(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.saveCallerUserProfile(to_candid_UserProfile_n50(this._uploadFile, this._downloadFile, arg0));
+            return result;
+        }
+    }
+    async seedSampleDoctors(): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.seedSampleDoctors();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.seedSampleDoctors();
             return result;
         }
     }
@@ -816,6 +890,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.setStripeConfiguration(arg0);
+            return result;
+        }
+    }
+    async submitReview(arg0: Principal, arg1: bigint, arg2: string): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.submitReview(arg0, arg1, arg2);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.submitReview(arg0, arg1, arg2);
             return result;
         }
     }
@@ -836,14 +924,28 @@ export class Backend implements backendInterface {
     async updateDoctorAvailability(arg0: AvailabilityStatus): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateDoctorAvailability(to_candid_AvailabilityStatus_n41(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.updateDoctorAvailability(to_candid_AvailabilityStatus_n44(this._uploadFile, this._downloadFile, arg0));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateDoctorAvailability(to_candid_AvailabilityStatus_n41(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.updateDoctorAvailability(to_candid_AvailabilityStatus_n44(this._uploadFile, this._downloadFile, arg0));
+            return result;
+        }
+    }
+    async updateDoctorProfile(arg0: DoctorProfile): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateDoctorProfile(to_candid_DoctorProfile_n40(this._uploadFile, this._downloadFile, arg0));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateDoctorProfile(to_candid_DoctorProfile_n40(this._uploadFile, this._downloadFile, arg0));
             return result;
         }
     }
@@ -885,6 +987,9 @@ function from_candid_Appointment_n11(_uploadFile: (file: ExternalBlob) => Promis
 function from_candid_AvailabilityStatus_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AvailabilityStatus): AvailabilityStatus {
     return from_candid_variant_n22(_uploadFile, _downloadFile, value);
 }
+function from_candid_DoctorEntry_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DoctorEntry): DoctorEntry {
+    return from_candid_record_n36(_uploadFile, _downloadFile, value);
+}
 function from_candid_DoctorProfile_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DoctorProfile): DoctorProfile {
     return from_candid_record_n17(_uploadFile, _downloadFile, value);
 }
@@ -894,8 +999,8 @@ function from_candid_DoctorSpecialty_n19(_uploadFile: (file: ExternalBlob) => Pr
 function from_candid_PatientProfile_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PatientProfile): PatientProfile {
     return from_candid_record_n25(_uploadFile, _downloadFile, value);
 }
-function from_candid_StripeSessionStatus_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StripeSessionStatus): StripeSessionStatus {
-    return from_candid_variant_n35(_uploadFile, _downloadFile, value);
+function from_candid_StripeSessionStatus_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _StripeSessionStatus): StripeSessionStatus {
+    return from_candid_variant_n38(_uploadFile, _downloadFile, value);
 }
 function from_candid_SubscriptionTier_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _SubscriptionTier): SubscriptionTier {
     return from_candid_variant_n27(_uploadFile, _downloadFile, value);
@@ -1039,6 +1144,18 @@ function from_candid_record_n30(_uploadFile: (file: ExternalBlob) => Promise<Uin
     };
 }
 function from_candid_record_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: Principal;
+    profile: _DoctorProfile;
+}): {
+    id: Principal;
+    profile: DoctorProfile;
+} {
+    return {
+        id: value.id,
+        profile: from_candid_DoctorProfile_n16(_uploadFile, _downloadFile, value.profile)
+    };
+}
+function from_candid_record_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     userPrincipal: [] | [string];
     response: string;
 }): {
@@ -1118,7 +1235,7 @@ function from_candid_variant_n33(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): UserRole {
     return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
 }
-function from_candid_variant_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     completed: {
         userPrincipal: [] | [string];
         response: string;
@@ -1141,7 +1258,7 @@ function from_candid_variant_n35(_uploadFile: (file: ExternalBlob) => Promise<Ui
 } {
     return "completed" in value ? {
         __kind__: "completed",
-        completed: from_candid_record_n36(_uploadFile, _downloadFile, value.completed)
+        completed: from_candid_record_n39(_uploadFile, _downloadFile, value.completed)
     } : "failed" in value ? {
         __kind__: "failed",
         failed: value.failed
@@ -1156,23 +1273,26 @@ function from_candid_vec_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
 function from_candid_vec_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_PatientProfile>): Array<PatientProfile> {
     return value.map((x)=>from_candid_PatientProfile_n24(_uploadFile, _downloadFile, x));
 }
-function to_candid_AvailabilityStatus_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AvailabilityStatus): _AvailabilityStatus {
-    return to_candid_variant_n42(_uploadFile, _downloadFile, value);
+function from_candid_vec_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_DoctorEntry>): Array<DoctorEntry> {
+    return value.map((x)=>from_candid_DoctorEntry_n35(_uploadFile, _downloadFile, x));
 }
-function to_candid_DoctorProfile_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorProfile): _DoctorProfile {
-    return to_candid_record_n38(_uploadFile, _downloadFile, value);
+function to_candid_AvailabilityStatus_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AvailabilityStatus): _AvailabilityStatus {
+    return to_candid_variant_n45(_uploadFile, _downloadFile, value);
 }
-function to_candid_DoctorSpecialty_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorSpecialty): _DoctorSpecialty {
-    return to_candid_variant_n40(_uploadFile, _downloadFile, value);
+function to_candid_DoctorProfile_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorProfile): _DoctorProfile {
+    return to_candid_record_n41(_uploadFile, _downloadFile, value);
 }
-function to_candid_PatientProfile_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PatientProfile): _PatientProfile {
-    return to_candid_record_n44(_uploadFile, _downloadFile, value);
+function to_candid_DoctorSpecialty_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorSpecialty): _DoctorSpecialty {
+    return to_candid_variant_n43(_uploadFile, _downloadFile, value);
 }
-function to_candid_SubscriptionTier_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SubscriptionTier): _SubscriptionTier {
-    return to_candid_variant_n46(_uploadFile, _downloadFile, value);
+function to_candid_PatientProfile_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PatientProfile): _PatientProfile {
+    return to_candid_record_n47(_uploadFile, _downloadFile, value);
 }
-function to_candid_UserProfile_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserProfile): _UserProfile {
-    return to_candid_record_n48(_uploadFile, _downloadFile, value);
+function to_candid_SubscriptionTier_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SubscriptionTier): _SubscriptionTier {
+    return to_candid_variant_n49(_uploadFile, _downloadFile, value);
+}
+function to_candid_UserProfile_n50(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserProfile): _UserProfile {
+    return to_candid_record_n51(_uploadFile, _downloadFile, value);
 }
 function to_candid_UserRole_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
     return to_candid_variant_n9(_uploadFile, _downloadFile, value);
@@ -1192,7 +1312,7 @@ function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
         proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
     };
 }
-function to_candid_record_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     bio?: string;
     yearsOfExperience?: bigint;
     clinicAddress?: string;
@@ -1219,13 +1339,13 @@ function to_candid_record_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         clinicAddress: value.clinicAddress ? candid_some(value.clinicAddress) : candid_none(),
         name: value.name,
         email: value.email,
-        specialty: to_candid_DoctorSpecialty_n39(_uploadFile, _downloadFile, value.specialty),
-        availability: to_candid_AvailabilityStatus_n41(_uploadFile, _downloadFile, value.availability),
+        specialty: to_candid_DoctorSpecialty_n42(_uploadFile, _downloadFile, value.specialty),
+        availability: to_candid_AvailabilityStatus_n44(_uploadFile, _downloadFile, value.availability),
         licenseNumber: value.licenseNumber,
         phoneNumber: value.phoneNumber
     };
 }
-function to_candid_record_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n47(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     insuranceProvider?: string;
     dateOfBirth: string;
     name: string;
@@ -1252,7 +1372,7 @@ function to_candid_record_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         insuranceProvider: value.insuranceProvider ? candid_some(value.insuranceProvider) : candid_none(),
         dateOfBirth: value.dateOfBirth,
         name: value.name,
-        subscriptionTier: to_candid_SubscriptionTier_n45(_uploadFile, _downloadFile, value.subscriptionTier),
+        subscriptionTier: to_candid_SubscriptionTier_n48(_uploadFile, _downloadFile, value.subscriptionTier),
         emergencyContact: value.emergencyContact ? candid_some(value.emergencyContact) : candid_none(),
         email: value.email,
         medicalHistory: value.medicalHistory ? candid_some(value.medicalHistory) : candid_none(),
@@ -1261,7 +1381,7 @@ function to_candid_record_n44(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         phoneNumber: value.phoneNumber
     };
 }
-function to_candid_record_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n51(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     userType: Variant_patient_admin_doctor;
     name: string;
 }): {
@@ -1275,11 +1395,11 @@ function to_candid_record_n48(_uploadFile: (file: ExternalBlob) => Promise<Uint8
     name: string;
 } {
     return {
-        userType: to_candid_variant_n49(_uploadFile, _downloadFile, value.userType),
+        userType: to_candid_variant_n52(_uploadFile, _downloadFile, value.userType),
         name: value.name
     };
 }
-function to_candid_variant_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorSpecialty): {
+function to_candid_variant_n43(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DoctorSpecialty): {
     cardiology: null;
 } | {
     general: null;
@@ -1298,7 +1418,7 @@ function to_candid_variant_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint
         neurology: null
     } : value;
 }
-function to_candid_variant_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AvailabilityStatus): {
+function to_candid_variant_n45(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AvailabilityStatus): {
     busy: null;
 } | {
     available: null;
@@ -1313,7 +1433,7 @@ function to_candid_variant_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint
         unavailable: null
     } : value;
 }
-function to_candid_variant_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SubscriptionTier): {
+function to_candid_variant_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SubscriptionTier): {
     premium: null;
 } | {
     free: null;
@@ -1324,7 +1444,7 @@ function to_candid_variant_n46(_uploadFile: (file: ExternalBlob) => Promise<Uint
         free: null
     } : value;
 }
-function to_candid_variant_n49(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Variant_patient_admin_doctor): {
+function to_candid_variant_n52(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Variant_patient_admin_doctor): {
     patient: null;
 } | {
     admin: null;

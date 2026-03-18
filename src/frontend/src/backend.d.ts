@@ -42,10 +42,6 @@ export interface DoctorProfile {
     licenseNumber: string;
     phoneNumber: string;
 }
-export interface DoctorEntry {
-    id: Principal;
-    profile: DoctorProfile;
-}
 export interface http_header {
     value: string;
     name: string;
@@ -71,6 +67,14 @@ export interface ShoppingItem {
     quantity: bigint;
     priceInCents: bigint;
     productDescription: string;
+}
+export interface PatientReview {
+    id: string;
+    doctorId: Principal;
+    patientId: Principal;
+    createdAt: bigint;
+    comment: string;
+    rating: bigint;
 }
 export interface TransformationInput {
     context: Uint8Array;
@@ -115,6 +119,10 @@ export interface MedicalReport {
     isPremium: boolean;
     diagnosis: string;
     appointmentId: string;
+}
+export interface DoctorEntry {
+    id: Principal;
+    profile: DoctorProfile;
 }
 export interface UserProfile {
     userType: Variant_patient_admin_doctor;
@@ -170,11 +178,13 @@ export interface backendInterface {
     getCallerUserRole(): Promise<UserRole>;
     getDoctorDirectory(): Promise<Array<DoctorEntry>>;
     getDoctorProfile(doctorId: Principal): Promise<DoctorProfile>;
+    getDoctorReviews(doctorId: Principal): Promise<Array<PatientReview>>;
     getFinancialSummary(): Promise<FinancialSummary>;
     getInventoryItem(itemId: string): Promise<InventoryItem>;
     getMedicalReport(reportId: string): Promise<MedicalReport>;
     getMyAppointments(): Promise<Array<Appointment>>;
     getMyMedicalReports(): Promise<Array<MedicalReport>>;
+    getMyPatients(): Promise<Array<PatientProfile>>;
     getPatientProfile(patientId: Principal): Promise<PatientProfile>;
     getStripeSessionStatus(sessionId: string): Promise<StripeSessionStatus>;
     getUserProfile(user: Principal): Promise<UserProfile | null>;

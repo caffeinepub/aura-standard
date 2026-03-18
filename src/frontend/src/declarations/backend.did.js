@@ -103,6 +103,18 @@ export const UserProfile = IDL.Record({
   }),
   'name' : IDL.Text,
 });
+export const DoctorEntry = IDL.Record({
+  'id' : IDL.Principal,
+  'profile' : DoctorProfile,
+});
+export const PatientReview = IDL.Record({
+  'id' : IDL.Text,
+  'doctorId' : IDL.Principal,
+  'patientId' : IDL.Principal,
+  'createdAt' : IDL.Int,
+  'comment' : IDL.Text,
+  'rating' : IDL.Nat,
+});
 export const FinancialSummary = IDL.Record({
   'monthlyRevenueEstimate' : IDL.Nat,
   'cancelledAppointments' : IDL.Nat,
@@ -210,12 +222,19 @@ export const idlService = IDL.Service({
   'getAppointment' : IDL.Func([IDL.Text], [Appointment], ['query']),
   'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+  'getDoctorDirectory' : IDL.Func([], [IDL.Vec(DoctorEntry)], ['query']),
   'getDoctorProfile' : IDL.Func([IDL.Principal], [DoctorProfile], ['query']),
+  'getDoctorReviews' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Vec(PatientReview)],
+      ['query'],
+    ),
   'getFinancialSummary' : IDL.Func([], [FinancialSummary], ['query']),
   'getInventoryItem' : IDL.Func([IDL.Text], [InventoryItem], ['query']),
   'getMedicalReport' : IDL.Func([IDL.Text], [MedicalReport], ['query']),
   'getMyAppointments' : IDL.Func([], [IDL.Vec(Appointment)], ['query']),
   'getMyMedicalReports' : IDL.Func([], [IDL.Vec(MedicalReport)], ['query']),
+  'getMyPatients' : IDL.Func([], [IDL.Vec(PatientProfile)], ['query']),
   'getPatientProfile' : IDL.Func([IDL.Principal], [PatientProfile], ['query']),
   'getStripeSessionStatus' : IDL.Func([IDL.Text], [StripeSessionStatus], []),
   'getUserProfile' : IDL.Func(
@@ -228,13 +247,16 @@ export const idlService = IDL.Service({
   'registerDoctor' : IDL.Func([DoctorProfile], [], []),
   'registerPatient' : IDL.Func([PatientProfile], [], []),
   'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+  'seedSampleDoctors' : IDL.Func([], [], []),
   'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
+  'submitReview' : IDL.Func([IDL.Principal, IDL.Nat, IDL.Text], [], []),
   'transform' : IDL.Func(
       [TransformationInput],
       [TransformationOutput],
       ['query'],
     ),
   'updateDoctorAvailability' : IDL.Func([AvailabilityStatus], [], []),
+  'updateDoctorProfile' : IDL.Func([DoctorProfile], [], []),
   'updateInventoryItem' : IDL.Func([InventoryItem], [], []),
   'upgradeToPremiumSession' : IDL.Func([IDL.Text], [], []),
 });
@@ -336,6 +358,18 @@ export const idlFactory = ({ IDL }) => {
       'doctor' : IDL.Null,
     }),
     'name' : IDL.Text,
+  });
+  const DoctorEntry = IDL.Record({
+    'id' : IDL.Principal,
+    'profile' : DoctorProfile,
+  });
+  const PatientReview = IDL.Record({
+    'id' : IDL.Text,
+    'doctorId' : IDL.Principal,
+    'patientId' : IDL.Principal,
+    'createdAt' : IDL.Int,
+    'comment' : IDL.Text,
+    'rating' : IDL.Nat,
   });
   const FinancialSummary = IDL.Record({
     'monthlyRevenueEstimate' : IDL.Nat,
@@ -441,12 +475,19 @@ export const idlFactory = ({ IDL }) => {
     'getAppointment' : IDL.Func([IDL.Text], [Appointment], ['query']),
     'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
     'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+    'getDoctorDirectory' : IDL.Func([], [IDL.Vec(DoctorEntry)], ['query']),
     'getDoctorProfile' : IDL.Func([IDL.Principal], [DoctorProfile], ['query']),
+    'getDoctorReviews' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Vec(PatientReview)],
+        ['query'],
+      ),
     'getFinancialSummary' : IDL.Func([], [FinancialSummary], ['query']),
     'getInventoryItem' : IDL.Func([IDL.Text], [InventoryItem], ['query']),
     'getMedicalReport' : IDL.Func([IDL.Text], [MedicalReport], ['query']),
     'getMyAppointments' : IDL.Func([], [IDL.Vec(Appointment)], ['query']),
     'getMyMedicalReports' : IDL.Func([], [IDL.Vec(MedicalReport)], ['query']),
+    'getMyPatients' : IDL.Func([], [IDL.Vec(PatientProfile)], ['query']),
     'getPatientProfile' : IDL.Func(
         [IDL.Principal],
         [PatientProfile],
@@ -463,13 +504,16 @@ export const idlFactory = ({ IDL }) => {
     'registerDoctor' : IDL.Func([DoctorProfile], [], []),
     'registerPatient' : IDL.Func([PatientProfile], [], []),
     'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+    'seedSampleDoctors' : IDL.Func([], [], []),
     'setStripeConfiguration' : IDL.Func([StripeConfiguration], [], []),
+    'submitReview' : IDL.Func([IDL.Principal, IDL.Nat, IDL.Text], [], []),
     'transform' : IDL.Func(
         [TransformationInput],
         [TransformationOutput],
         ['query'],
       ),
     'updateDoctorAvailability' : IDL.Func([AvailabilityStatus], [], []),
+    'updateDoctorProfile' : IDL.Func([DoctorProfile], [], []),
     'updateInventoryItem' : IDL.Func([InventoryItem], [], []),
     'upgradeToPremiumSession' : IDL.Func([IDL.Text], [], []),
   });
